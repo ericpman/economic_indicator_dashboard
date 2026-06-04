@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>U.S. Recession Probability Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'IBM Plex Sans', -apple-system, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  /* ─── HEADER ─── */
+  .header {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 32px 24px 24px;
+    border-bottom: 3px solid #1e293b;
+  }
+  .header-inner { max-width: 920px; margin: 0 auto; }
+  .header-meta {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 6px;
+    font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+  }
+  .header-meta .label { color: #cbd5e1; }
+  .header-meta .date { color: #94a3b8; }
+  .header-meta .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #22c55e; display: inline-block;
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  .header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.025em; }
+  .header p { margin-top: 6px; font-size: 13px; color: #cbd5e1; max-width: 620px; line-height: 1.55; }
+
+  /* ─── MAIN ─── */
+  .main { max-width: 920px; margin: 0 auto; padding: 28px 16px 60px; }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .anim { opacity: 0; animation: fadeUp 0.5s ease forwards; }
+
+  /* ─── GAUGE CARD ─── */
+  .gauge-card {
+    background: #fff; border-radius: 16px;
+    padding: 32px 28px 24px;
+    margin-bottom: 28px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+    text-align: center;
+  }
+  .gauge-svg { width: 100%; max-width: 340px; display: block; margin: 0 auto; }
+  .status-pill {
+    display: inline-block; padding: 7px 28px;
+    border-radius: 30px; margin-top: 10px;
+    font-size: 18px; font-weight: 800; letter-spacing: 0.05em;
+  }
+  .score-line { margin-top: 12px; font-size: 13px; color: #64748b; }
+  .score-line .prob { font-size: 12px; color: #94a3b8; margin-left: 14px; }
+
+  /* Proportion bar */
+  .prop-bar-section { margin-top: 22px; }
+  .prop-bar-labels {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: #64748b; margin-bottom: 6px;
+  }
+  .prop-bar-labels span { display: flex; align-items: center; gap: 5px; }
+  .prop-bar-labels .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .prop-bar-track {
+    width: 100%; height: 14px; border-radius: 7px;
+    background: #e2e8f0; overflow: hidden;
+    display: flex;
+  }
+  .prop-bar-seg { height: 100%; transition: width 0.6s ease; }
+  .prop-bar-seg:first-child { border-radius: 7px 0 0 7px; }
+  .prop-bar-seg:last-child { border-radius: 0 7px 7px 0; }
+
+  /* ─── STRENGTHS / RISKS SPLIT ─── */
+  .split-section {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 16px; margin-bottom: 28px;
+  }
+  .split-card {
+    border-radius: 12px; padding: 18px 20px;
+    border: 1px solid; position: relative; overflow: hidden;
+  }
+  .split-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 4px; height: 100%;
+  }
+  .split-card.strengths { background: #f0fdf4; border-color: rgba(22,163,74,0.15); }
+  .split-card.strengths::before { background: #16a34a; }
+  .split-card.risks { background: #fef2f2; border-color: rgba(220,38,38,0.15); }
+  .split-card.risks::before { background: #dc2626; }
+  .split-title {
+    font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.12em;
+    margin-bottom: 12px; padding-left: 10px;
+  }
+  .split-card.strengths .split-title { color: #16a34a; }
+  .split-card.risks .split-title { color: #dc2626; }
+  .split-item {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 6px 0 6px 10px; font-size: 12.5px; line-height: 1.5;
+  }
+  .split-item .si-name { font-weight: 600; color: #1e293b; }
+  .split-item .si-val { color: #64748b; font-size: 11.5px; }
+  .split-card.strengths .si-val { color: #15803d; }
+  .split-card.risks .si-val { color: #b91c1c; }
+
+  /* ─── ASSESSMENT ─── */
+  .assessment {
+    background: #fffbeb; border: 1px solid rgba(251,191,36,0.2);
+    border-left: 4px solid #d97706;
+    border-radius: 0 10px 10px 0;
+    padding: 18px 22px; margin-bottom: 32px;
+    font-size: 13px; line-height: 1.75; color: #92400e;
+  }
+  .assessment strong.title { display: block; margin-bottom: 6px; font-size: 14px; color: #78350f; }
+  .assessment .hl {
+    font-weight: 700; color: #78350f;
+    background: rgba(251,191,36,0.18);
+    padding: 0 4px; border-radius: 3px;
+  }
+
+  /* ─── CATEGORY CARDS ─── */
+  .categories { display: grid; gap: 24px; }
+  .cat-card {
+    background: #fff; border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #94a3b8;
+  }
+  .cat-header {
+    padding: 0; display: flex; align-items: stretch;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .cat-header-info { flex: 1; padding: 16px 18px 14px; }
+  .cat-header-info h3 {
+    font-size: 15px; font-weight: 700; color: #0f172a; display: inline;
+  }
+  .cat-weight {
+    font-size: 10px; color: #94a3b8;
+    background: #f1f5f9; padding: 2px 8px;
+    border-radius: 10px; margin-left: 10px; vertical-align: middle;
+  }
+  .cat-desc { margin-top: 4px; font-size: 11.5px; color: #64748b; line-height: 1.4; }
+  .cat-score-box {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 12px 22px; min-width: 110px;
+    border-left: 1px solid #e2e8f0;
+  }
+  .cat-score-num { font-size: 24px; font-weight: 800; }
+  .cat-score-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; margin-top: 2px; }
+  .cat-mini-bar {
+    display: flex; gap: 2px; margin-top: 6px;
+    height: 4px; width: 60px; border-radius: 2px; overflow: hidden;
+  }
+  .cat-mini-seg { height: 100%; }
+
+  /* ─── INDICATOR ROWS ─── */
+  .ind-row { border-bottom: 1px solid #f1f5f9; }
+  .ind-row:last-child { border-bottom: none; }
+  .ind-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center; gap: 0;
+    padding: 0; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .ind-header:hover { background: #fafbfc; }
+  .ind-header.expanded { background: #f8fafc; }
+  .ind-signal-stripe { width: 4px; height: 100%; align-self: stretch; }
+  .ind-info { padding: 11px 14px; }
+  .ind-name { font-size: 13px; font-weight: 600; color: #1e293b; }
+  .ind-source { font-size: 10px; color: #64748b; font-weight: 400; margin-left: 8px; }
+  .ind-latest { font-size: 12px; color: #64748b; margin-top: 2px; }
+  .ind-right { display: flex; align-items: center; gap: 10px; padding-right: 14px; }
+
+  /* Signal badges — primary */
+  .badge {
+    display: inline-block; padding: 3px 12px;
+    border-radius: 20px; font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;
+  }
+  .badge-positive { color: #16a34a; background: #dcfce7; }
+  .badge-negative { color: #dc2626; background: #fee2e2; }
+  .badge-caution  { color: #d97706; background: #fef3c7; }
+  .badge-mixed    { color: #a16207; background: #fef9c3; }
+  .badge-neutral  { color: #6b7280; background: #f3f4f6; }
+
+  /* Score value — subtle secondary */
+  .ind-score-val { font-size: 11px; font-weight: 600; min-width: 32px; text-align: right; }
+
+  /* Arrow */
+  .arrow {
+    font-size: 13px; color: #cbd5e1;
+    transition: transform 0.25s ease; display: inline-block; margin-left: 2px;
+  }
+  .arrow.open { transform: rotate(180deg); color: #94a3b8; }
+
+  /* ─── EXPANDED DETAIL ─── */
+  .ind-detail {
+    background: #f8fafc;
+    max-height: 0; overflow: hidden;
+    transition: max-height 0.35s ease, padding 0.35s ease;
+    padding: 0 18px;
+  }
+  .ind-detail.open { max-height: 300px; padding: 12px 18px 16px; }
+  .detail-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px 20px; font-size: 12px; line-height: 1.6;
+  }
+  .dg-label {
+    font-size: 9px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: #94a3b8;
+    font-weight: 600; margin-bottom: 2px;
+  }
+  .dg-val { color: #475569; }
+  .dg-full { grid-column: 1 / -1; }
+
+  /* ─── METHODOLOGY ─── */
+  .methodology {
+    margin-top: 32px; padding: 22px;
+    background: #fff; border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    font-size: 12px; color: #64748b; line-height: 1.7;
+  }
+  .methodology h4 { margin-bottom: 10px; font-size: 14px; color: #1e293b; font-weight: 700; }
+  .methodology p { margin-bottom: 8px; }
+  .methodology .sources { font-size: 11px; color: #94a3b8; margin-bottom: 0; }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 680px) {
+    .split-section { grid-template-columns: 1fr; }
+    .ind-header { grid-template-columns: 1fr; }
+    .ind-right { padding: 0 14px 10px; }
+    .cat-header { flex-direction: column; }
+    .cat-score-box {
+      flex-direction: row; gap: 12px;
+      border-left: none; border-top: 1px solid #e2e8f0;
+      padding: 10px 18px; min-width: unset; justify-content: flex-start;
+    }
+    .detail-grid { grid-template-columns: 1fr; }
+    .prop-bar-labels { flex-wrap: wrap; gap: 6px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-meta mono">
+      <span class="live-dot"></span>
+      <span class="label">U.S. Economic Health Monitor</span>
+      <span class="date">June 3, 2026</span>
+    </div>
+    <h1>Recession Probability Dashboard</h1>
+    <p>Multi-indicator framework modeled on NBER methodology, enhanced with leading indicators, sentiment data, and exogenous risk factors. 24 indicators across 4 categories.</p>
+  </div>
+</div>
+
+<div class="main">
+  <div id="gauge-card" class="gauge-card anim"></div>
+  <div id="split-section" class="split-section"></div>
+  <div id="assessment" class="assessment anim" style="animation-delay:0.2s"></div>
+  <div id="categories" class="categories"></div>
+  <div class="methodology anim" style="animation-delay:0.7s">
+    <h4>Methodology</h4>
+    <p>Each indicator is scored from −1.0 (strongly recessionary) to +1.0 (strongly expansionary) and weighted by its historical predictive reliability. Scores are aggregated within four categories — NBER Core Six (40%), Leading Indicators (30%), Confirming &amp; Sentiment (20%), and Exogenous Shocks (10%) — then combined into a composite score.</p>
+    <p>The NBER uses three criteria — depth, diffusion, and duration — to classify recessions. This dashboard approximates that framework by tracking the same six core indicators the committee references, supplemented with established leading indicators (Sahm Rule, yield curve, LEI, PMIs, building permits, initial claims) and confirming data (GDP, consumer confidence, credit conditions).</p>
+    <p class="sources">Sources: BLS, BEA, Federal Reserve, ISM, Conference Board, University of Michigan, US Treasury, Atlanta Fed, NBER, FRED. Data through early June 2026 where available (May ISM Manufacturing, May UMich final, April CPI/PPI/jobs, weekly claims through May 23, GDPNow May 28, Treasury yields June 1). Scores reflect analyst judgment and are not a mechanical output. This is an informational tool, not investment advice.</p>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════════
+const INDICATORS = {
+  nber_core: {
+    label: "NBER Core Six",
+    description: "The six indicators the NBER Business Cycle Dating Committee weighs most heavily",
+    weight: 0.40,
+    indicators: [
+      { id:"nonfarm_payrolls", name:"Nonfarm Payroll Employment", source:"BLS", latest:"+115K (Apr 2026)", detail:"Beat the +55K consensus. March revised up to +185K (strongest since Dec 2024); 3-month average ~48K. Health care (+54K), transportation/warehousing (+30K) and retail led; federal government fell again.", trend:"Low-hire/low-fire dynamic persists; 3-mo pace improved off negative late-2025 but underlying trend still soft", signal:"caution", score:-0.1, history:"Preliminary CES benchmark revision of -911K (-0.6%) for the year through March 2025. A shrinking labor force and reduced immigration have pulled the break-even pace sharply lower.", weight:1.0 },
+      { id:"real_personal_income", name:"Real Personal Income Less Transfers", source:"BEA", latest:"+0.6% YoY real (Apr 2026)", detail:"Aggregate real income (jobs + wages) still rising and near an all-time high, but real average hourly earnings fell 0.5% MoM and -0.3% YoY in April — the first time in three years wages have not outpaced inflation.", trend:"Positive in aggregate, but the April energy-driven CPI surge is erasing real wage gains", signal:"positive", score:0.3, history:"The series itself remains near record highs; the erosion is in per-hour real wages, felt hardest by lower-income households.", weight:1.0 },
+      { id:"real_pce", name:"Real Personal Consumption (PCE)", source:"BEA", latest:"Holding up — Q2 PCE nowcast +2.9%", detail:"Atlanta Fed's Q2 GDPNow carries real PCE growth near 2.9% even as sentiment collapses. Consumers are leaning into necessities and pulling back on discretionary and big-ticket purchases amid the gas-price squeeze.", trend:"Resilient in the hard data despite record-low sentiment — a defining divergence this cycle", signal:"caution", score:-0.1, history:"Spending has repeatedly outrun gloomy surveys, but negative real wages and 4.8% 1-yr inflation expectations threaten the durability of consumption.", weight:0.8 },
+      { id:"industrial_production", name:"Industrial Production", source:"Federal Reserve", latest:"Firm — ISM mfg 54.0 (May)", detail:"Hard IP data steady; ISM Manufacturing hit a four-year high of 54.0 in May with 16 of 18 industries expanding. AI/data-center and energy-production capex are supporting output.", trend:"Manufacturing re-accelerating, though input prices remain near multi-year highs", signal:"neutral", score:0.1, history:"The Conference Board cites AI infrastructure, data centers and energy investment as sustaining business spending into 2026.", weight:0.8 },
+      { id:"household_employment", name:"Household Survey Employment", source:"BLS (CPS)", latest:"4.3% unemployment (Apr 2026)", detail:"Unemployment held at 4.3%, but 358K people became newly unemployed (<5 weeks) in April, the labor-force participation rate fell to 61.8% (lowest since late 2021) and the employment-population ratio slipped to 59.1%.", trend:"Stable headline rate masking a shrinking labor force and rising short-term joblessness", signal:"caution", score:-0.3, history:"The steady rate is partly a function of weak labor-force growth — a smaller denominator holds the rate down even as fresh distress builds.", weight:1.0 },
+      { id:"real_mfg_trade_sales", name:"Real Manufacturing & Trade Sales", source:"Census/BEA", latest:"Roughly flat to positive (Mar 2026)", detail:"The Conference Board's coincident index shows manufacturing & trade sales contributing positively. Real retail and wholesale sales are steady but not accelerating.", trend:"Flat with a slight positive tilt", signal:"neutral", score:0.0, history:"One of the four coincident indicators the NBER weighs; currently neither confirming nor contradicting expansion.", weight:0.7 },
+    ],
+  },
+  leading: {
+    label: "Leading Indicators",
+    description: "Forward-looking signals that historically precede recessions by 6–18 months",
+    weight: 0.30,
+    indicators: [
+      { id:"sahm_rule", name:"Sahm Rule", source:"FRED / Claudia Sahm", latest:"Not triggered (Apr 2026)", detail:"Unemployment steady at 4.3% keeps the Sahm gap well below the 0.50 trigger. Stable jobless claims reinforce the no-trigger reading.", trend:"Quiet — no Sahm-based recession signal at present", signal:"neutral", score:-0.1, history:"Has correctly flagged every recession since 1970; currently inactive, though a shrinking labor force complicates its interpretation this cycle.", weight:1.0 },
+      { id:"yield_curve", name:"Treasury Yield Curve (10Y−2Y)", source:"US Treasury / FRED", latest:"+42 bps (10Y 4.46% / 2Y 4.04%, Jun 1)", detail:"Curve is positive and steepening — but it is a bear steepener: long yields are rising on inflation as markets price OUT 2026 cuts and price IN a possible hike. The 10Y hit a 2026 high near 4.6% after the hot PPI.", trend:"Steepening for the 'wrong' reason — inflation, not Fed easing", signal:"caution", score:-0.2, history:"The 2022-24 inversion was the longest on record; post-inversion steepening can precede recession, but here it is being driven by an inflation scare.", weight:1.0 },
+      { id:"lei", name:"Conference Board LEI", source:"Conference Board", latest:"Inched up (Apr 2026)", detail:"LEI rose slightly in April on rebounding stock prices and multifamily building permits, but its six- and twelve-month growth rates remain negative. The Conference Board cites 'fragile economic conditions ahead' and projects 1.7% GDP for 2026.", trend:"Marginal improvement that doesn't offset March's steep drop", signal:"caution", score:-0.2, history:"AI/data-center/energy capex is seen partly offsetting consumer weakness, while higher gas prices erode household purchasing power.", weight:0.9 },
+      { id:"ism_manufacturing", name:"ISM Manufacturing PMI", source:"ISM", latest:"54.0 (May 2026)", detail:"Highest since May 2022 and the fifth straight month of expansion. New Orders jumped to 56.8 and 16 of 18 industries grew. But the Prices Index sat at 82.1 — second highest since 2022 — and nearly every respondent comment cited higher prices.", trend:"Genuine expansion, but accompanied by intense input-cost inflation", signal:"positive", score:0.4, history:"Manufacturing rebound is underway even as ~$100 oil drives production costs higher across the board.", weight:0.9 },
+      { id:"ism_services", name:"ISM Services PMI", source:"ISM", latest:"53.6 (Apr 2026)", detail:"More than 21 months of expansion. New Orders surged to 58.6 (sharpest rise in 17 months) and employment improved to 51.8 (best in a year). Prices eased to 63 — the lowest since March 2025, though still elevated.", trend:"Solid services expansion with improving employment and slightly cooler prices", signal:"positive", score:0.3, history:"Services (~70% of the economy) remain the backbone of continued growth; the May reading is due June 4.", weight:0.9 },
+      { id:"building_permits", name:"Building Permits", source:"Census Bureau", latest:"Soft (Apr 2026)", detail:"Permits fell sharply in March and only partly rebounded in April on multifamily (2+ units). Single-family remains weak with the 10Y holding near 4.5% and mortgage rates elevated.", trend:"Weak — the most rate-sensitive sector stays pressured", signal:"negative", score:-0.3, history:"Permits historically roll over 6-12 months before recessions; current softness reflects higher-for-longer rates.", weight:0.8 },
+      { id:"initial_claims", name:"Initial Jobless Claims", source:"DOL", latest:"215K (week ending May 23)", detail:"Rose 5K but stayed firmly below prior-year averages; continuing claims near 1.79M. No layoff surge despite a frozen hiring environment.", trend:"Stable and low — the labor market is not cracking", signal:"positive", score:0.5, history:"Well below the 250-300K range that accompanies recessions; the low-fire side of the low-hire/low-fire labor market is holding.", weight:1.0 },
+    ],
+  },
+  confirming: {
+    label: "Confirming & Sentiment",
+    description: "Coincident indicators and sentiment measures that round out the picture",
+    weight: 0.20,
+    indicators: [
+      { id:"gdp", name:"Real GDP Growth", source:"BEA / Atlanta Fed", latest:"GDPNow Q2 2026: +3.8% (May 28)", detail:"Atlanta Fed's Q2 nowcast is 3.8% (down from 4.3% on May 21), with real PCE +2.9% and gross private investment +11.4%. Hard activity data is notably strong.", trend:"Robust nowcast — growth is the main thing keeping this out of recession territory", signal:"positive", score:0.4, history:"A sharp contrast with soft survey data; strong Q1 earnings and AI capex underpin the figure.", weight:1.0 },
+      { id:"consumer_sentiment", name:"Consumer Sentiment (UMich)", source:"University of Michigan", latest:"44.8 (May 2026 final) — ALL-TIME RECORD LOW", detail:"Third straight monthly decline, now below the June 2022 trough. Current Conditions 45.8, Expectations 44.1. One-year inflation expectations 4.8%, five-year 3.9% (a 7-month high). 57% spontaneously cited high prices.", trend:"Collapsing — driven by gas prices and now spreading inflation fears", signal:"negative", score:-0.8, history:"Declines are now broad across Independents and Republicans; Director Joanne Hsu ties the drop to Strait of Hormuz supply disruptions.", weight:0.9 },
+      { id:"cpi_inflation", name:"CPI Inflation", source:"BLS", latest:"3.8% YoY, +0.6% MoM (Apr 2026)", detail:"Highest headline since May 2023. Energy +17.9% YoY, gasoline +28.4%. Core re-accelerated to 2.8% YoY / +0.4% MoM, above forecast. Goods prices were flat (tariff pass-through may have peaked) while services firmed.", trend:"Re-accelerating on energy — and now core is heating up too", signal:"negative", score:-0.5, history:"Pre-war (February) inflation was 2.4%. The Cleveland Fed nowcast sees May CPI near 4.2%, i.e., it may rise further before abating.", weight:0.8 },
+      { id:"ppi_inflation", name:"PPI (Producer Prices)", source:"BLS", latest:"6.0% YoY, +1.4% MoM (Apr 2026)", detail:"Largest annual gain since December 2022 and a major upside shock (consensus was +0.4% MoM). Core PPI rose +1.0% MoM vs +0.3% expected — pipeline pressures are broad, not just energy.", trend:"Sharp acceleration — upstream cost pressures building, not contained", signal:"negative", score:-0.5, history:"~$100 oil is raising production costs across the board; the reading helped push the 10Y to 2026 highs and erased 2026 rate-cut pricing.", weight:0.7 },
+      { id:"credit_spreads", name:"Credit Spreads (HY)", source:"FRED / Bloomberg", latest:"HY OAS ~285-300 bps", detail:"Spreads sit near multi-decade lows; investment-grade is ~80 bps. Equities reached all-time highs in May. No sign of financial-system stress despite the inflation shock.", trend:"Calm — credit markets are looking through the oil/inflation squeeze", signal:"positive", score:0.4, history:"Spreads above ~500 bps signal serious stress; current levels reflect benign financial conditions and strong risk appetite.", weight:0.7 },
+      { id:"consumer_delinquencies", name:"Consumer Delinquencies", source:"NY Fed / BLS", latest:"Elevated and rising", detail:"Student-loan, auto and credit-card delinquencies remain high following the resumption of student-loan reporting. Lower-income households are squeezed hardest by gas and essentials.", trend:"Deteriorating — the clearest crack in household finances", signal:"negative", score:-0.5, history:"Rising delinquencies across categories signal growing stress even as aggregate income holds up.", weight:0.7 },
+      { id:"fed_policy", name:"Fed Funds Rate / Policy", source:"Federal Reserve", latest:"3.50-3.75% — on hold; new Chair Warsh", detail:"Kevin Warsh was confirmed as Fed Chair in May. Markets have priced OUT 2026 cuts and now price a 39-50% chance of a HIKE by December. The FOMC is visibly divided.", trend:"Trapped — inflation blocks cuts while growth and labor don't justify hikes", signal:"caution", score:-0.4, history:"A classic stagflation bind, intensified: the policy debate has shifted from 'when to cut' to 'might they hike.'", weight:0.6 },
+    ],
+  },
+  wildcard: {
+    label: "Exogenous Shocks & Risks",
+    description: "External factors that could accelerate or prevent a downturn",
+    weight: 0.10,
+    indicators: [
+      { id:"iran_war", name:"Iran War / Oil Shock", source:"Geopolitical", latest:"War ongoing since Feb 28; Hormuz still largely closed", detail:"The Strait of Hormuz (~20% of global energy) has been effectively obstructed since late February. Oil is ~$90-110 (off the ~$114+ peak) on hopes for a 60-day ceasefire MOU, but strikes continue and the deal is unsigned. Saudi Aramco warns markets won't normalize until 2027 if Hormuz stays shut past mid-June.", trend:"Fragile de-escalation hopes, but no durable resolution — the single dominant macro risk", signal:"negative", score:-0.7, history:"Oil shocks preceded the 1973, 1979 and 1990 recessions; this is the most severe Hormuz disruption in years.", weight:1.0 },
+      { id:"tariff_uncertainty", name:"Trade Policy / Tariffs", source:"Policy", latest:"Effective rate ~16-17% — elevated but overshadowed", detail:"Tariff uncertainty persists (about 30% of UMich respondents still cite it), though the energy shock now dominates the inflation narrative. Flat goods prices in April hint tariff pass-through may have peaked.", trend:"Still a drag on capex planning, but no longer the lead story", signal:"negative", score:-0.4, history:"The effective tariff rate remains among the highest in decades; firms cite it among reasons for cautious hiring and investment.", weight:0.8 },
+      { id:"federal_employment", name:"Federal Government Downsizing", source:"BLS", latest:"Federal payrolls still declining (Apr 2026)", detail:"Federal government employment fell again in April. The DOGE-era downsizing remains a persistent drag on headline payrolls.", trend:"Ongoing headwind to the employment data", signal:"negative", score:-0.4, history:"Federal cuts have subtracted from job growth for over a year; the pace may moderate but is not reversing.", weight:0.6 },
+      { id:"immigration_decline", name:"Net Migration Collapse", source:"CBO / Deloitte", latest:"Net migration sharply reduced", detail:"Lower net migration has cut the break-even payroll pace, so even modest job gains keep unemployment stable. It also caps the economy's labor-supply growth ceiling.", trend:"Structural shift — flatters the unemployment rate while constraining growth capacity", signal:"caution", score:-0.3, history:"A smaller labor force is why +115K can hold unemployment at 4.3%, but it also lowers potential growth.", weight:0.5 },
+    ],
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SCORING
+// ═══════════════════════════════════════════════════════════════
+function calcCatScore(cat) {
+  let ws=0, wt=0;
+  cat.indicators.forEach(i => { ws+=i.score*i.weight; wt+=i.weight; });
+  return wt>0 ? ws/wt : 0;
+}
+function calcOverall() {
+  let ws=0, wt=0;
+  Object.values(INDICATORS).forEach(c => { const s=calcCatScore(c); ws+=s*c.weight; wt+=c.weight; });
+  return wt>0 ? ws/wt : 0;
+}
+function getLevel(score) {
+  if(score<=-0.5) return {level:"IN RECESSION",color:"#dc2626",bg:"#fef2f2",pct:"75–100%"};
+  if(score<=-0.3) return {level:"HIGH RISK",color:"#ea580c",bg:"#fff7ed",pct:"50–75%"};
+  if(score<=-0.1) return {level:"ELEVATED WATCHFULNESS",color:"#d97706",bg:"#fffbeb",pct:"30–50%"};
+  if(score<=0.1)  return {level:"MODERATE RISK",color:"#ca8a04",bg:"#fefce8",pct:"15–30%"};
+  if(score<=0.3)  return {level:"LOW RISK",color:"#65a30d",bg:"#f7fee7",pct:"5–15%"};
+  return {level:"EXPANSION",color:"#16a34a",bg:"#f0fdf4",pct:"<5%"};
+}
+function scoreColor(s) {
+  if(s>=0.5) return "#16a34a"; if(s>=0.2) return "#65a30d";
+  if(s>=-0.1) return "#ca8a04"; if(s>=-0.3) return "#d97706";
+  if(s>=-0.5) return "#ea580c"; return "#dc2626";
+}
+function signalStripeColor(sig) {
+  return {positive:"#22c55e",negative:"#ef4444",caution:"#f59e0b",mixed:"#eab308",neutral:"#d1d5db"}[sig]||"#d1d5db";
+}
+function badgeClass(sig) { return 'badge badge-'+sig; }
+function badgeLabel(sig) { return {positive:"Positive",negative:"Negative",caution:"Caution",mixed:"Mixed",neutral:"Neutral"}[sig]||sig; }
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER: GAUGE
+// ═══════════════════════════════════════════════════════════════
+function renderGauge() {
+  const overall=calcOverall(), r=getLevel(overall);
+  const allInds=Object.values(INDICATORS).flatMap(c=>c.indicators);
+  const pos=allInds.filter(i=>i.signal==='positive').length;
+  const neg=allInds.filter(i=>i.signal==='negative').length;
+  const neu=allInds.filter(i=>i.signal==='neutral').length;
+  const cau=allInds.length-pos-neg-neu;
+  const total=allInds.length;
+
+  const cx=150,cy=145,nr=120;
+  const rad=(overall*90-90)*Math.PI/180;
+  const nx=cx+nr*Math.cos(rad), ny=cy+nr*Math.sin(rad);
+
+  let ticks='';
+  [-1,-0.5,-0.3,-0.1,0.1,0.3,0.5,1].forEach(v=>{
+    const a=(v*90-90)*Math.PI/180;
+    ticks+=`<line x1="${cx+105*Math.cos(a)}" y1="${cy+105*Math.sin(a)}" x2="${cx+135*Math.cos(a)}" y2="${cy+135*Math.sin(a)}" stroke="#d1d5db" stroke-width="1.5"/>`;
+  });
+
+  const el=document.getElementById('gauge-card');
+  el.style.border=`2px solid ${r.color}33`;
+  el.innerHTML=`
+    <svg viewBox="0 0 300 170" class="gauge-svg">
+      <defs><linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#dc2626"/><stop offset="25%" stop-color="#ea580c"/>
+        <stop offset="40%" stop-color="#d97706"/><stop offset="55%" stop-color="#ca8a04"/>
+        <stop offset="75%" stop-color="#65a30d"/><stop offset="100%" stop-color="#16a34a"/>
+      </linearGradient></defs>
+      <path d="M 30 145 A 120 120 0 0 1 270 145" fill="none" stroke="url(#arcGrad)" stroke-width="18" stroke-linecap="round"/>
+      ${ticks}
+      <text x="15" y="160" font-size="9" fill="#dc2626" font-family="'IBM Plex Mono',monospace">RECESSION</text>
+      <text x="215" y="160" font-size="9" fill="#16a34a" font-family="'IBM Plex Mono',monospace">EXPANSION</text>
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="8" fill="#1e293b"/><circle cx="${cx}" cy="${cy}" r="4" fill="#f8fafc"/>
+    </svg>
+    <div class="status-pill mono" style="background:${r.bg};border:2px solid ${r.color};color:${r.color};">● ${r.level}</div>
+    <div class="score-line mono">
+      Composite Score: <strong style="color:${r.color}">${overall>0?'+':''}${overall.toFixed(3)}</strong>
+      <span class="prob">Est. 12-mo recession probability: <strong style="color:${r.color}">${r.pct}</strong></span>
+    </div>
+    <div class="prop-bar-section">
+      <div class="prop-bar-labels">
+        <span><span class="dot" style="background:#22c55e"></span>Positive (${pos})</span>
+        <span><span class="dot" style="background:#f59e0b"></span>Caution (${cau})</span>
+        <span><span class="dot" style="background:#d1d5db"></span>Neutral (${neu})</span>
+        <span><span class="dot" style="background:#ef4444"></span>Negative (${neg})</span>
+      </div>
+      <div class="prop-bar-track">
+        <div class="prop-bar-seg" style="width:${pos/total*100}%;background:#22c55e"></div>
+        <div class="prop-bar-seg" style="width:${cau/total*100}%;background:#f59e0b"></div>
+        <div class="prop-bar-seg" style="width:${neu/total*100}%;background:#d1d5db"></div>
+        <div class="prop-bar-seg" style="width:${neg/total*100}%;background:#ef4444"></div>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER: STRENGTHS / RISKS
+// ═══════════════════════════════════════════════════════════════
+function renderSplit() {
+  const allInds=Object.values(INDICATORS).flatMap(c=>c.indicators);
+  const strengths=[...allInds].sort((a,b)=>b.score-a.score).slice(0,4);
+  const risks=[...allInds].sort((a,b)=>a.score-b.score).slice(0,4);
+  document.getElementById('split-section').innerHTML=`
+    <div class="split-card strengths anim" style="animation-delay:0.12s">
+      <div class="split-title mono">Key Strengths</div>
+      ${strengths.map(i=>`<div class="split-item"><span class="si-name">${i.name}</span><span class="si-val mono">${i.latest}</span></div>`).join('')}
+    </div>
+    <div class="split-card risks anim" style="animation-delay:0.18s">
+      <div class="split-title mono">Key Risks</div>
+      ${risks.map(i=>`<div class="split-item"><span class="si-name">${i.name}</span><span class="si-val mono">${i.latest}</span></div>`).join('')}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER: ASSESSMENT
+// ═══════════════════════════════════════════════════════════════
+function renderAssessment() {
+  document.getElementById('assessment').innerHTML=`
+    <strong class="title">⚠ Assessment: No recession — a stagflationary squeeze with resilient growth</strong>
+    The NBER has not declared a recession, and the hard activity data argues against one. Atlanta Fed GDPNow pegs Q2 growth at <span class="hl">3.8%</span>, ISM Manufacturing hit a four-year high of <span class="hl">54.0</span>, initial claims sit at just <span class="hl">215K</span>, high-yield credit spreads are near multi-decade lows, and equities reached record highs in May. The danger lives on the price and sentiment side. The Iran war — now in its fourth month with the Strait of Hormuz still largely closed — has pushed headline CPI to <span class="hl">3.8%</span> and producer prices to <span class="hl">6.0%</span>, the hottest since 2022, while consumer sentiment collapsed to an all-time low of <span class="hl">44.8</span>. With core inflation re-accelerating to <span class="hl">2.8%</span> and one-year inflation expectations at <span class="hl">4.8%</span>, new Fed Chair Kevin Warsh is boxed in: markets have erased 2026 rate-cut bets and now price a real chance of a hike. Real wages have turned negative year-over-year for the first time in three years and delinquencies keep climbing, so the household squeeze is genuine even as aggregate spending holds. The composite sits in <span class="hl">moderate-risk</span> territory — not a downturn today, but a narrow path: if oil stays elevated and the Fed must stay restrictive into a weakening consumer, the distance to recession shortens quickly.`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER: CATEGORIES
+// ═══════════════════════════════════════════════════════════════
+let expandedId=null;
+
+function toggleIndicator(id) {
+  const prev=expandedId;
+  expandedId = expandedId===id ? null : id;
+  if(prev && prev!==id) {
+    const pd=document.getElementById('detail-'+prev);
+    const ph=document.getElementById('header-'+prev);
+    const pa=document.getElementById('arrow-'+prev);
+    if(pd) pd.classList.remove('open');
+    if(ph) ph.classList.remove('expanded');
+    if(pa) pa.classList.remove('open');
+  }
+  const d=document.getElementById('detail-'+id);
+  const h=document.getElementById('header-'+id);
+  const a=document.getElementById('arrow-'+id);
+  if(d) d.classList.toggle('open');
+  if(h) h.classList.toggle('expanded');
+  if(a) a.classList.toggle('open');
+}
+
+function renderCategories() {
+  const container=document.getElementById('categories');
+  let html='', delay=0.25;
+
+  Object.entries(INDICATORS).forEach(([key,cat])=>{
+    const catScore=calcCatScore(cat), catColor=scoreColor(catScore);
+    const posC=cat.indicators.filter(i=>i.signal==='positive').length;
+    const negC=cat.indicators.filter(i=>i.signal==='negative').length;
+    const cauC=cat.indicators.filter(i=>i.signal==='caution'||i.signal==='mixed').length;
+    const neuC=cat.indicators.length-posC-negC-cauC;
+
+    let rows='';
+    cat.indicators.forEach(ind=>{
+      const isOpen=expandedId===ind.id, sc=scoreColor(ind.score);
+      rows+=`
+        <div class="ind-row">
+          <div id="header-${ind.id}" class="ind-header ${isOpen?'expanded':''}" onclick="toggleIndicator('${ind.id}')">
+            <div class="ind-info">
+              <div class="ind-name">${ind.name}<span class="ind-source">${ind.source}</span></div>
+              <div class="ind-latest mono">${ind.latest}</div>
+            </div>
+            <div class="ind-right">
+              <span class="${badgeClass(ind.signal)} mono">${badgeLabel(ind.signal)}</span>
+              <span class="ind-score-val mono" style="color:${sc}">${ind.score>0?'+':''}${ind.score.toFixed(1)}</span>
+              <span id="arrow-${ind.id}" class="arrow ${isOpen?'open':''}">▾</span>
+            </div>
+          </div>
+          <div id="detail-${ind.id}" class="ind-detail ${isOpen?'open':''}">
+            <div class="detail-grid">
+              <div class="dg-item"><div class="dg-label mono">Detail</div><div class="dg-val">${ind.detail}</div></div>
+              <div class="dg-item"><div class="dg-label mono">Trend</div><div class="dg-val">${ind.trend}</div></div>
+              <div class="dg-item dg-full"><div class="dg-label mono">Historical Context</div><div class="dg-val">${ind.history}</div></div>
+            </div>
+          </div>
+        </div>`;
+    });
+
+    const miniBar=`<div class="cat-mini-bar">
+      ${posC?`<div class="cat-mini-seg" style="flex:${posC};background:#22c55e"></div>`:''}
+      ${cauC?`<div class="cat-mini-seg" style="flex:${cauC};background:#f59e0b"></div>`:''}
+      ${neuC?`<div class="cat-mini-seg" style="flex:${neuC};background:#d1d5db"></div>`:''}
+      ${negC?`<div class="cat-mini-seg" style="flex:${negC};background:#ef4444"></div>`:''}
+    </div>`;
+
+    html+=`
+      <div class="cat-card anim" style="animation-delay:${delay}s;border-left-color:${catColor}">
+        <div class="cat-header">
+          <div class="cat-header-info">
+            <div><h3>${cat.label}</h3><span class="cat-weight mono">Weight: ${(cat.weight*100).toFixed(0)}%</span></div>
+            <div class="cat-desc">${cat.description}</div>
+          </div>
+          <div class="cat-score-box" style="background:${catColor}08">
+            <div class="cat-score-num mono" style="color:${catColor}">${catScore>0?'+':''}${catScore.toFixed(2)}</div>
+            <div class="cat-score-label mono">Category Score</div>
+            ${miniBar}
+          </div>
+        </div>
+        ${rows}
+      </div>`;
+    delay+=0.1;
+  });
+
+  container.innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+renderGauge();
+renderSplit();
+renderAssessment();
+renderCategories();
+</script>
+</body>
+</html>
